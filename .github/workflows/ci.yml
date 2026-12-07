@@ -1,0 +1,42 @@
+name: Build & Release (macOS arm64)
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build native arm64 driver & CLI
+        run: |
+          make all
+          file build/libxreal_xbx.dylib build/xreal_xbx_cli
+
+      - name: Package CLI & dylib
+        run: |
+          mkdir -p dist stage/xbx-driver-macos
+          cp build/xreal_xbx_cli build/libxreal_xbx.dylib README.md LICENSE stage/xbx-driver-macos/
+          (cd stage && zip -rq ../dist/xbx-driver-macos-arm64.zip xbx-driver-macos)
+          ls -lh dist/
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: xbx-driver-macos-arm64
+          path: dist/xbx-driver-macos-arm64.zip
+
+      - name: Publish GitHub Release on tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/xbx-driver-macos-arm64.zip
+          generate_release_notes: true
